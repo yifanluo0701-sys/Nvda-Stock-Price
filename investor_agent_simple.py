@@ -16,16 +16,41 @@ import os
 from textwrap import dedent
 
 import requests
-from dotenv import load_dotenv
+
+try:
+    # Optional: available本地通过 .env 读取
+    from dotenv import load_dotenv
+except Exception:  # python-dotenv 未安装时兜底
+    def load_dotenv(*args, **kwargs):  # type: ignore[override]
+        return False
 
 
 API_BASE = os.getenv("DEEPSEEK_API_BASE", "https://api.deepseek.com")
 MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
 
 
-def call_deepseek(system_prompt: str, user_prompt: str) -> str:
+def _get_deepseek_api_key() -> str:
+    """优先从环境变量 / Streamlit secrets 里拿 API Key。"""
     load_dotenv()
-    api_key = os.getenv("DEEPSEEK_API_KEY")
+    api_key = os.getenv("DEEPSEEK_API_KEY") or ""
+    if not api_key:
+        # 在 Streamlit Cloud 上优先尝试 secrets
+        try:
+            import streamlit as st  # type: ignore
+
+            api_key = st.secrets.get("DEEPSEEK_API_KEY", "")  # type: ignore[arg-type]
+        except Exception:
+            pass
+    if not api_key:
+        raise RuntimeError(
+            "DEEPSEEK_API_KEY not set. "
+            "本地请在 .env 中配置，部署到 Streamlit Cloud 时请在 Secrets 中配置 DEEPSEEK_API_KEY。"
+        )
+    return api_key
+
+
+def call_deepseek(system_prompt: str, user_prompt: str) -> str:
+    api_key = _get_deepseek_api_key()
     if not api_key:
         raise RuntimeError(
             "DEEPSEEK_API_KEY not set. Please add it to your .env file."
