@@ -123,6 +123,18 @@ def streamlit_app() -> None:
     import streamlit as st
     import streamlit.components.v1 as components
 
+    # Inject iOS/PWA-related meta tags before page config,
+    # so that iOS 上可以以 fullscreen 模式运行，并设置 App 名称和状态栏颜色。
+    components.html(
+        """
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="apple-mobile-web-app-title" content="AI Investor NVDA">
+        <meta name="mobile-web-app-capable" content="yes">
+        """,
+        height=0,
+    )
+
     st.set_page_config(page_title="AI Investor — Tracker", layout="centered")
     st.markdown(
         """
