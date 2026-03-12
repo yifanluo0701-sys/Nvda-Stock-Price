@@ -5,6 +5,7 @@ import sys
 from typing import Any, Dict, Optional
 
 import yfinance as yf
+from investor_agent_simple import run_nvda_agents
 
 
 Quote = Dict[str, Any]
@@ -206,6 +207,8 @@ def streamlit_app() -> None:
 
         auto_refresh = st.toggle("自动刷新", value=False)
         refresh_seconds = st.slider("刷新间隔 (秒)", 1, 60, 5, disabled=not auto_refresh)
+        auto_ai = st.toggle("自动 AI 投研", value=False)
+        auto_ai_minutes = st.slider("AI 复盘间隔 (分钟)", 5, 120, 30, disabled=not auto_ai)
 
     @st.cache_data(ttl=2)
     def _cached_quote(sym: str, prov: str) -> Quote:
@@ -317,6 +320,38 @@ def streamlit_app() -> None:
             st.error(msg)
         else:
             st.success(msg)
+
+        st.subheader("AI 投研（DeepSeek）")
+        # 缓存最后一次分析结果，避免每次刷新都重新调用
+        if "ai_nvda_analysis" not in st.session_state:
+            st.session_state["ai_nvda_analysis"] = None
+        if "ai_nvda_last_ts" not in st.session_state:
+            st.session_state["ai_nvda_last_ts"] = 0.0
+
+        if st.button("运行 AI 投研"):
+            with st.spinner("正在调用 DeepSeek 进行调研与策略分析..."):
+                try:
+                    st.session_state["ai_nvda_analysis"] = run_nvda_agents()
+                    st.session_state["ai_nvda_last_ts"] = time.time()
+                except Exception as e:
+                    st.error(f"调用 DeepSeek API 时出错：{e}")
+
+        # 自动 AI 投研：配合自动刷新，每隔一段时间自动跑一次
+        if auto_ai:
+            now_ai = time.time()
+            interval = float(auto_ai_minutes) * 60.0
+            last_ai = float(st.session_state.get("ai_nvda_last_ts", 0.0))
+            if now_ai - last_ai >= interval:
+                with st.spinner("自动 AI 投研中..."):
+                    try:
+                        st.session_state["ai_nvda_analysis"] = run_nvda_agents()
+                        st.session_state["ai_nvda_last_ts"] = now_ai
+                    except Exception as e:
+                        st.error(f"自动调用 DeepSeek API 时出错：{e}")
+
+        if st.session_state.get("ai_nvda_analysis"):
+            st.markdown("##### 最新 AI 观点")
+            st.markdown(st.session_state["ai_nvda_analysis"])
 
         if enable_browser_notifications:
             st.caption("已开启浏览器通知：首次触发时浏览器会询问是否允许通知权限。若你点了“禁止”，需要在浏览器站点设置里重新开启。")

@@ -1,2 +1,5 @@
 yfinance
 streamlit
+crewai
+langchain_openai
+python-dotenv
